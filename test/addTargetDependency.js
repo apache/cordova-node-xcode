@@ -70,25 +70,25 @@ describe('addTargetDependency', () => {
         assert.deepEqual(targetInPbxProj.dependencies, target.dependencies);
     });
 
-    it('should not modify native target dependencies if PBXTargetDependency object does not exist', () => {
-        delete proj.hash.project.objects.PBXTargetDependency;
+    for (const missing of [
+        ['PBXTargetDependency'],
+        ['PBXContainerItemProxy'],
+        ['PBXTargetDependency', 'PBXContainerItemProxy']
+    ]) {
+        it(`should add the dependency when ${missing.join(' and ')} is missing`, () => {
+            const objects = proj.hash.project.objects;
+            for (const section of missing) delete objects[section];
 
-        const numDependenciesBefore = proj.pbxNativeTargetSection()['1D6058900D05DD3D006BFB54'].dependencies.length;
-        proj.addTargetDependency('1D6058900D05DD3D006BFB54', ['1D6058900D05DD3D006BFB54']);
-        const numDependenciesAfter = proj.pbxNativeTargetSection()['1D6058900D05DD3D006BFB54'].dependencies.length;
-
-        assert.equal(numDependenciesBefore, numDependenciesAfter);
-    });
-
-    it('should not modify native target dependencies if PBXContainerItemProxy object does not exist', () => {
-        delete proj.hash.project.objects.PBXContainerItemProxy;
-
-        const numDependenciesBefore = proj.pbxNativeTargetSection()['1D6058900D05DD3D006BFB54'].dependencies.length;
-        proj.addTargetDependency('1D6058900D05DD3D006BFB54', ['1D6058900D05DD3D006BFB54']);
-        const numDependenciesAfter = proj.pbxNativeTargetSection()['1D6058900D05DD3D006BFB54'].dependencies.length;
-
-        assert.equal(numDependenciesBefore, numDependenciesAfter);
-    });
+            const targetId = '1D6058900D05DD3D006BFB54';
+            const dependencyId = '1D6058900D05DD3D006BFB55';
+            const before = proj.pbxNativeTargetSection()[targetId].dependencies.length;
+            const target = proj.addTargetDependency(targetId, [dependencyId]).target;
+            assert.equal(target.dependencies.length, before + 1);
+            const dependency = objects.PBXTargetDependency[target.dependencies[before].value];
+            assert.equal(dependency.target, dependencyId);
+            assert.equal(objects.PBXContainerItemProxy[dependency.targetProxy].remoteGlobalIDString, dependencyId);
+        });
+    }
 
     it('should create a PBXTargetDependency for each dependency target', () => {
         const pbxTargetDependencySection = proj.hash.project.objects.PBXTargetDependency;

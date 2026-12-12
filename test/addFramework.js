@@ -221,6 +221,22 @@ describe('addFramework', () => {
         assert.equal(frameworks.files.length, 1);
     });
 
+    it('should create and reuse an Embed Frameworks phase on the default target', () => {
+        delete proj.hash.project.objects.PBXCopyFilesBuildPhase;
+
+        const first = proj.addFramework('First.framework', { customFramework: true, embed: true, sign: true });
+        const second = proj.addFramework('Second.framework', { customFramework: true, embed: true, link: false });
+
+        const { firstTarget } = proj.getFirstTarget();
+        const phases = firstTarget.buildPhases.filter(phase => phase.comment === 'Embed Frameworks');
+        assert.equal(phases.length, 1);
+        const phase = proj.hash.project.objects.PBXCopyFilesBuildPhase[phases[0].value];
+        assert.equal(phase.dstSubfolderSpec, 10);
+        assert.equal(phase.dstPath, '""');
+        assert.deepEqual(phase.files.map(file => file.value), [first.uuid, second.uuid]);
+        assert.deepEqual(proj.pbxBuildFileSection()[first.uuid].settings.ATTRIBUTES, ['CodeSignOnCopy']);
+    });
+
     it('should not add to the Embed Frameworks PBXCopyFilesBuildPhase by default', () => {
         proj.addFramework('/path/to/Custom.framework', { customFramework: true });
         const frameworks = proj.pbxEmbedFrameworksBuildPhaseObj();

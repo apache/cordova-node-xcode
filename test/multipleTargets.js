@@ -119,6 +119,40 @@ describe('addFilesToTarget', () => {
         assert.equal(frameworks.files[4].comment, filename + ' in Frameworks');
     });
 
+    it('should link and embed a framework in the same default target', () => {
+        const [app, extension] = proj.getFirstProject().firstProject.targets;
+        const appLinks = proj.pbxFrameworksBuildPhaseObj(app.value).files;
+        const extensionLinks = proj.pbxFrameworksBuildPhaseObj(extension.value).files;
+        const initialAppCount = appLinks.length;
+        const initialExtensionCount = extensionLinks.length;
+
+        const file = proj.addFramework('Custom.framework', { customFramework: true, embed: true });
+
+        assert.equal(appLinks.length, initialAppCount + 1);
+        assert.equal(proj.pbxBuildFileSection()[appLinks[initialAppCount].value].fileRef, file.fileRef);
+        assert.equal(proj.pbxEmbedFrameworksBuildPhaseObj(app.value).files[0].value, file.uuid);
+        assert.equal(extensionLinks.length, initialExtensionCount);
+
+        proj.removeFramework('Custom.framework', { customFramework: true });
+        assert.equal(appLinks.length, initialAppCount);
+    });
+
+    it('should embed and remove a framework only in the requested target', () => {
+        const [app, extension] = proj.getFirstProject().firstProject.targets;
+        const { buildPhase: appPhase } = proj.addBuildPhase([], 'PBXCopyFilesBuildPhase', 'Embed Frameworks', app.value, 'frameworks');
+
+        const options = { customFramework: true, target: extension.value };
+        const file = proj.addFramework('Custom.framework', { ...options, embed: true });
+
+        assert.deepEqual(appPhase.files, []);
+        const extensionPhase = proj.pbxEmbedFrameworksBuildPhaseObj(extension.value);
+        assert.deepEqual(extensionPhase.files.map(entry => entry.value), [file.uuid]);
+
+        proj.removeFramework('Custom.framework', options);
+        assert.deepEqual(extensionPhase.files, []);
+        assert.deepEqual(appPhase.files, []);
+    });
+
     it('should add a ressource fileto a proper target', () => {
         const target = '1D6058900D05DD3D006BFB54';
         const filename = 'delta.png';

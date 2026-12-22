@@ -18,6 +18,7 @@
 */
 
 const { describe, it } = require('node:test');
+const assert = require('node:assert');
 
 const PEG = require('pegjs');
 const fs = require('fs');
@@ -30,5 +31,28 @@ const parser = PEG.generate(grammar);
 describe('parser/comments', () => {
     it('should ignore comments outside the main object', () => {
         parser.parse(pbx);
+    });
+
+    it('should allow asterisks inside inline comments', () => {
+        const project = parser.parse(`// !$*UTF8*$!
+{
+    archiveVersion = 1;
+    objects = {
+        29B97313FDCFA39411CA2CEA /* Upload *.dSYM to Firebase */ = {
+            isa = PBXProject;
+        };
+    };
+    rootObject = 29B97313FDCFA39411CA2CEA /* Project object */;
+}
+`);
+
+        assert.strictEqual(
+            project.project.objects['29B97313FDCFA39411CA2CEA_comment'],
+            'Upload *.dSYM to Firebase'
+        );
+        assert.strictEqual(
+            project.project.objects['29B97313FDCFA39411CA2CEA'].isa,
+            'PBXProject'
+        );
     });
 });

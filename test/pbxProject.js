@@ -332,6 +332,26 @@ describe('PBXProject', () => {
     });
 
     describe('hasFile', () => {
+        it('finds POSIX project paths using Windows separators', () => {
+            const newProj = new PBXProject('.');
+            newProj.hash = jsonProject;
+
+            assert.equal(newProj.hasFile('System\\Library\\Frameworks\\Foundation.framework').path,
+                'System/Library/Frameworks/Foundation.framework');
+        });
+
+        it('finds quoted paths and prefers an exact path over a normalized match', () => {
+            const newProj = new PBXProject('.');
+            const normalized = { path: '"folder/file name.m"' };
+            const exact = { path: 'folder\\file name.m' };
+            newProj.pbxFileReferenceSection = () => ({ first: normalized, second: exact });
+
+            assert.strictEqual(newProj.hasFile('folder\\file name.m'), exact);
+            newProj.pbxFileReferenceSection = () => ({ first: normalized });
+            assert.strictEqual(newProj.hasFile('folder\\file name.m'), normalized);
+            assert.strictEqual(newProj.hasFile('missing\\file.m'), false);
+        });
+
         it('should return true if the file is in the project', () => {
             const newProj = new PBXProject('.');
             newProj.hash = jsonProject;
